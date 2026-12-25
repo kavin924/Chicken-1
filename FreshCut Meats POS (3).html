@@ -1,0 +1,2960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FreshCut Meats POS</title>
+
+  <!-- Dynamic Print Styles for Thermal Receipt -->
+  <style id="dynamic-print-style">
+    @media print {
+      @page { size: 80mm auto; margin: 0; }
+      body * { visibility: hidden !important; }
+      #receipt-paper, #receipt-paper * { visibility: visible !important; }
+      #receipt-paper {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 80mm !important;
+        margin: 0 !important;
+        padding: 4mm !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+    }
+  </style>
+
+  <!-- Application Styles -->
+  <style>
+    :root {
+      --bg: #f4f7f5;
+      --surface: #ffffff;
+      --primary: #17633f;
+      --primary-light: #258653;
+      --primary-soft: #e6f4ec;
+      --primary-border: #c8dfd1;
+      --text: #13251b;
+      --muted: #566b5f;
+      --danger: #b42318;
+      --danger-soft: #fff0ee;
+      --danger-border: #f2c7c2;
+      --amber: #9a5200;
+      --amber-soft: #fff5dc;
+      --shadow-sm: 0 2px 8px rgba(20, 52, 35, 0.07);
+      --shadow-md: 0 8px 24px rgba(16, 42, 29, 0.14);
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, select, textarea {
+      user-select: text;
+      font-family: inherit;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      min-height: 100vh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 15px;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: inherit;
+      touch-action: manipulation;
+      transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:active:not(:disabled) { transform: scale(0.96); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid #f0b429;
+      outline-offset: 2px;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: #a8cfb8; border-radius: 99px; }
+
+    /* ONE-TAP PROFILE SIGN-IN OVERLAY (NO PIN) */
+    .login-overlay {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1f7a4d 0%, #0f442a 62%, #092b1a 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 9999;
+      overflow-y: auto;
+    }
+
+    .login-shell {
+      background: var(--surface);
+      border-radius: 26px;
+      width: 100%;
+      max-width: 720px;
+      padding: 32px 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.38);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .login-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 8px;
+    }
+
+    .login-icon {
+      width: 68px;
+      height: 68px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.1rem;
+      box-shadow: var(--shadow-md);
+    }
+
+    .login-title {
+      font-size: 1.75rem;
+      font-weight: 900;
+      color: var(--primary);
+      letter-spacing: -0.02em;
+    }
+
+    .login-subtitle {
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .profile-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 14px;
+    }
+
+    .staff-pick-card {
+      background: var(--bg);
+      border: 2px solid var(--primary-border);
+      border-radius: 18px;
+      padding: 22px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      text-align: center;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .staff-pick-card:hover,
+    .staff-pick-card:active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      box-shadow: var(--shadow-md);
+    }
+
+    .staff-avatar {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem;
+      font-weight: 900;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .staff-avatar.owner {
+      background: linear-gradient(135deg, #b45309, #d97706);
+    }
+
+    .staff-pick-name {
+      font-size: 1.18rem;
+      font-weight: 900;
+      color: var(--text);
+    }
+
+    .role-pill {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 99px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: var(--surface);
+      color: var(--primary);
+      border: 1px solid var(--primary-border);
+    }
+
+    .role-pill.owner {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border-color: #fcd34d;
+    }
+
+    .login-hint {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* APP SHELL */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    /* HEADER */
+    .header {
+      background: var(--surface);
+      border-bottom: 1.5px solid var(--primary-border);
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.35rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand-name {
+      font-size: 1.18rem;
+      font-weight: 900;
+      color: var(--primary);
+      line-height: 1.1;
+    }
+
+    .brand-clock {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .main-tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 14px;
+      border: 1px solid var(--primary-border);
+    }
+
+    .main-tab {
+      min-height: 42px;
+      padding: 8px 18px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--primary);
+      letter-spacing: 0.02em;
+    }
+
+    .main-tab.active {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .user-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--primary-soft);
+      border: 1.5px solid var(--primary-border);
+      border-radius: 99px;
+      padding: 5px 6px 5px 12px;
+    }
+
+    .user-badge-info {
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: var(--primary);
+      line-height: 1.1;
+    }
+
+    .user-badge-role {
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .btn-switch {
+      padding: 6px 12px;
+      border-radius: 99px;
+      background: var(--surface);
+      border: 1px solid var(--primary-border);
+      color: var(--primary);
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+
+    .btn-switch:hover {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    /* MAIN AREA */
+    .main-area {
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+      min-height: 0;
+    }
+
+    /* BILLING VIEW (65/35 landscape, stacked on narrow) */
+    .billing-view {
+      display: flex;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .catalog-pane {
+      width: 65%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 12px 14px;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .cat-bar {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+
+    .cat-btn {
+      flex: 1;
+      min-width: 130px;
+      min-height: 50px;
+      padding: 11px 16px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1.5px solid var(--primary-border);
+      color: var(--primary);
+      font-size: 1rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .cat-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .product-grid {
+      flex: 1;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 12px;
+      padding: 2px 2px 16px;
+      align-content: start;
+      min-height: 0;
+    }
+
+    .product-card {
+      background: var(--surface);
+      border: 1.5px solid var(--primary-border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .product-card:active { border-color: var(--primary); }
+
+    .product-img-box {
+      height: 104px;
+      width: 100%;
+      background: linear-gradient(135deg, #e5f3eb, #f3faf6);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .product-img-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .product-emoji {
+      font-size: 2.8rem;
+      line-height: 1;
+    }
+
+    .stock-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.95);
+      color: var(--primary);
+      border: 1px solid var(--primary-border);
+    }
+
+    .stock-badge.low {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border-color: #fcd34d;
+    }
+
+    .stock-badge.out {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: var(--danger-border);
+    }
+
+    .product-meta {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .product-title {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.25;
+      min-height: 2.4em;
+    }
+
+    .product-price {
+      font-size: 1.06rem;
+      font-weight: 900;
+      color: var(--primary);
+    }
+
+    /* CART PANEL (35%) */
+    .cart-pane {
+      width: 35%;
+      height: 100%;
+      background: var(--surface);
+      border-left: 1.5px solid var(--primary-border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 0;
+      box-shadow: -4px 0 18px rgba(16, 42, 29, 0.05);
+    }
+
+    .cart-head {
+      padding: 10px 14px;
+      background: var(--primary-soft);
+      border-bottom: 1px solid var(--primary-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .cart-bill-no {
+      font-size: 1.12rem;
+      font-weight: 900;
+      color: var(--primary);
+    }
+
+    .btn-clear-cart {
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
+      color: var(--danger);
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
+
+    .cart-items {
+      flex: 1;
+      overflow-y: auto;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: #f8fcf9;
+      min-height: 0;
+    }
+
+    .cart-empty {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: var(--muted);
+      padding: 16px;
+      gap: 6px;
+    }
+
+    .cart-row {
+      background: var(--surface);
+      border: 1px solid var(--primary-border);
+      border-radius: 13px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .cart-row-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .cart-row-name {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cart-row-sub {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .cart-row-price {
+      font-size: 1rem;
+      font-weight: 900;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .tag-rounded {
+      font-size: 0.64rem;
+      font-weight: 800;
+      background: var(--amber-soft);
+      color: var(--amber);
+      padding: 1px 6px;
+      border-radius: 99px;
+    }
+
+    .btn-trash {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--danger-soft);
+      border: 1.5px solid var(--danger-border);
+      color: var(--danger);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .cart-foot {
+      padding: 10px 12px;
+      background: var(--surface);
+      border-top: 1.5px solid var(--primary-border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .cart-summary {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .cart-summary strong { color: var(--text); }
+
+    /* VERTICAL SWIPEABLE DRUM PICKER */
+    .wheel-box {
+      background: var(--bg);
+      border: 1px solid var(--primary-border);
+      border-radius: 14px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .wheel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--primary);
+    }
+
+    .wheel-adj {
+      background: var(--amber-soft);
+      color: var(--amber);
+      padding: 2px 7px;
+      border-radius: 99px;
+      font-size: 0.68rem;
+      font-weight: 800;
+    }
+
+    .wheel-row-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .nudge-btn {
+      padding: 8px 6px;
+      min-width: 40px;
+      min-height: 44px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--primary-border);
+      color: var(--primary);
+      font-size: 0.8rem;
+      font-weight: 900;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .drum {
+      position: relative;
+      flex: 1;
+      height: 108px;
+      background: var(--surface);
+      border: 2px solid var(--primary-border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .drum-band {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 36px;
+      height: 36px;
+      background: var(--primary-soft);
+      border-top: 1.5px solid var(--primary);
+      border-bottom: 1.5px solid var(--primary);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .drum-scroll {
+      position: relative;
+      z-index: 2;
+      height: 108px;
+      overflow-y: auto;
+      scroll-snap-type: y mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+
+    .drum-scroll::-webkit-scrollbar { display: none; }
+    .drum-pad { height: 36px; flex-shrink: 0; }
+
+    .drum-item {
+      height: 36px;
+      line-height: 36px;
+      scroll-snap-align: center;
+      text-align: center;
+      font-size: 1.02rem;
+      font-weight: 800;
+      color: #8aa395;
+      opacity: 0.72;
+    }
+
+    .drum-item.active {
+      color: var(--primary);
+      font-size: 1.3rem;
+      font-weight: 900;
+      opacity: 1;
+    }
+
+    .round-btns {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .round-btn {
+      min-height: 36px;
+      padding: 6px 4px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--primary-border);
+      color: var(--primary);
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+
+    .round-btn.reset {
+      color: var(--danger);
+      border-color: var(--danger-border);
+    }
+
+    .btn-complete {
+      width: 100%;
+      min-height: 50px;
+      padding: 13px;
+      border-radius: 14px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 1.06rem;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      box-shadow: var(--shadow-md);
+    }
+
+    /* ADMIN VIEW */
+    .admin-view {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 12px 16px;
+      gap: 12px;
+      overflow: hidden;
+      background: var(--bg);
+      min-height: 0;
+    }
+
+    .admin-subtabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      background: var(--surface);
+      padding: 6px;
+      border-radius: 14px;
+      border: 1px solid var(--primary-border);
+      flex-shrink: 0;
+    }
+
+    .subtab {
+      min-height: 42px;
+      padding: 8px 15px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--primary);
+      white-space: nowrap;
+    }
+
+    .subtab.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .admin-body {
+      flex: 1;
+      overflow-y: auto;
+      padding-bottom: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: 0;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--primary-border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-title {
+      font-size: 0.96rem;
+      font-weight: 900;
+      color: var(--primary);
+      margin-bottom: 12px;
+    }
+
+    .table-wrap {
+      padding: 0;
+      overflow-x: auto;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--primary-border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .kpi-lbl {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .kpi-val {
+      font-size: 1.85rem;
+      font-weight: 900;
+      color: var(--primary);
+      margin-top: 4px;
+    }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .bar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bar-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .bar-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      font-weight: 700;
+      gap: 8px;
+    }
+
+    .bar-track {
+      height: 12px;
+      width: 100%;
+      background: var(--bg);
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid var(--primary-border);
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--primary), var(--primary-light));
+    }
+
+    .bar-fill.amber { background: #d97706; }
+    .bar-fill.danger { background: var(--danger); }
+
+    /* Forms & Tables */
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+      min-width: 130px;
+    }
+
+    .field label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .input {
+      min-height: 42px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1.5px solid var(--primary-border);
+      background: var(--bg);
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .btn-primary {
+      min-height: 42px;
+      padding: 9px 18px;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.88rem;
+      font-weight: 800;
+    }
+
+    .btn-danger-sm {
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
+      color: var(--danger);
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+
+    .btn-soft-sm {
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      color: var(--primary);
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+
+    table { width: 100%; border-collapse: collapse; min-width: 520px; }
+    th, td {
+      padding: 11px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--primary-border);
+      font-size: 0.86rem;
+    }
+    th {
+      background: var(--bg);
+      color: var(--primary);
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    .text-right { text-align: right; }
+
+    .bill-item-row { cursor: pointer; }
+    .bill-item-row:hover { background: #f5fbf7; }
+    .bill-detail-cell {
+      background: var(--bg);
+      padding: 12px 16px;
+    }
+
+    /* Receipt Designer */
+    .receipt-designer {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .size-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .size-pill {
+      padding: 9px 14px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1.5px solid var(--primary-border);
+      color: var(--primary);
+      font-size: 0.84rem;
+      font-weight: 800;
+    }
+
+    .size-pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .receipt-stage {
+      background: #dbe6df;
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+      overflow-x: auto;
+    }
+
+    .receipt-paper {
+      background: #fff;
+      color: #000;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 12px;
+      line-height: 1.4;
+      padding: 14px;
+      border: 1px solid #cbd5e1;
+      box-shadow: var(--shadow-md);
+      max-width: 100%;
+    }
+
+    .rec-center { text-align: center; }
+    .rec-logo {
+      max-width: 120px;
+      max-height: 70px;
+      object-fit: contain;
+      margin: 0 auto 6px;
+      display: block;
+    }
+    .rec-dash { border-bottom: 1px dashed #000; margin: 7px 0; }
+    .rec-row { display: flex; justify-content: space-between; gap: 6px; }
+    .rec-head {
+      display: flex;
+      font-weight: 700;
+      font-size: 11px;
+      border-top: 1px dashed #000;
+      border-bottom: 1px dashed #000;
+      padding: 4px 0;
+      margin: 6px 0;
+    }
+    .rec-item { display: flex; font-size: 11px; margin-bottom: 3px; }
+    .rc-n { flex: 1; padding-right: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rc-w { width: 52px; text-align: right; }
+    .rc-a { width: 52px; text-align: right; font-weight: 700; }
+
+    /* MODALS */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 42, 29, 0.58);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      z-index: 60;
+    }
+
+    .modal {
+      background: var(--surface);
+      border-radius: 22px;
+      border: 1px solid var(--primary-border);
+      width: 100%;
+      max-width: 820px;
+      max-height: 94vh;
+      max-height: 94dvh;
+      overflow: hidden;
+      display: flex;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+    }
+
+    .modal-l {
+      width: 50%;
+      background: var(--bg);
+      padding: 16px;
+      border-right: 1px solid var(--primary-border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      overflow-y: auto;
+    }
+
+    .modal-r {
+      width: 50%;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      overflow-y: auto;
+    }
+
+    .readout {
+      background: var(--surface);
+      border: 2px solid var(--primary);
+      border-radius: 16px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .readout-lbl { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; color: var(--muted); }
+    .readout-qty { font-size: 1.95rem; font-weight: 900; color: var(--text); }
+    .readout-price { font-size: 2.05rem; font-weight: 900; color: var(--primary); }
+
+    .unit-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--primary-border);
+    }
+
+    .unit-tab {
+      min-height: 40px;
+      padding: 8px 4px;
+      border-radius: 9px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .unit-tab.active { background: var(--primary); color: #fff; }
+
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .preset-btn {
+      min-height: 40px;
+      padding: 8px 4px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1.5px solid var(--primary-border);
+      color: var(--primary);
+      font-size: 0.84rem;
+      font-weight: 800;
+    }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      flex: 1;
+    }
+
+    .key {
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--primary-border);
+      color: var(--primary);
+      font-size: 1.5rem;
+      font-weight: 900;
+      min-height: 52px;
+    }
+
+    .key.back { background: var(--amber-soft); color: var(--amber); border-color: #fcd34d; }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-clear-k {
+      padding: 13px 16px;
+      border-radius: 12px;
+      background: var(--danger-soft);
+      border: 1.5px solid var(--danger-border);
+      color: var(--danger);
+      font-size: 0.84rem;
+      font-weight: 900;
+    }
+
+    .btn-add-k {
+      flex: 1;
+      padding: 13px;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 1.02rem;
+      font-weight: 900;
+    }
+
+    .toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--primary);
+      color: #fff;
+      padding: 10px 22px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      box-shadow: var(--shadow-md);
+      z-index: 10050;
+    }
+
+    /* RESPONSIVE BREAKPOINTS */
+    @media (max-width: 900px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .charts-grid, .receipt-designer { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 768px) {
+      .billing-view { flex-direction: column; overflow-y: auto; }
+      .catalog-pane { width: 100%; height: auto; min-height: 52vh; }
+      .cart-pane { width: 100%; height: auto; border-left: none; border-top: 2px solid var(--primary-border); }
+      .modal { flex-direction: column; overflow-y: auto; }
+      .modal-l, .modal-r { width: 100%; border-right: none; }
+      .header { padding: 8px 10px; }
+      .brand-name { font-size: 1rem; }
+      .main-tab { padding: 7px 12px; font-size: 0.8rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ONE-TAP PROFILE SIGN-IN OVERLAY (NO PIN) -->
+  <div id="login-overlay" class="login-overlay">
+    <div class="login-shell">
+      <div class="login-brand">
+        <div class="login-icon">🥩</div>
+        <div id="login-shop-name" class="login-title">FreshCut Meats</div>
+        <div class="login-subtitle">Tap your profile to start billing</div>
+      </div>
+
+      <div id="login-profile-grid" class="profile-grid"></div>
+
+      <div class="login-hint">
+        Owners get full <strong>Admin &amp; Reports</strong> access &bull; Workers go directly to <strong>Billing</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION SHELL -->
+  <div class="app-shell">
+    <!-- HEADER -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon">🥩</div>
+        <div>
+          <div id="hdr-shop-name" class="brand-name">FreshCut Meats</div>
+          <div id="live-clock" class="brand-clock">Loading...</div>
+        </div>
+      </div>
+
+      <nav class="main-tabs">
+        <button id="tab-billing" class="main-tab active" type="button">BILLING</button>
+        <button id="tab-admin" class="main-tab hidden" type="button">ADMIN &amp; REPORTS</button>
+      </nav>
+
+      <div class="header-right">
+        <div id="user-badge" class="user-badge">
+          <div>
+            <div id="hdr-user-name" class="user-badge-info">Guest</div>
+            <div id="hdr-user-role" class="user-badge-role">Role</div>
+          </div>
+          <button id="btn-switch-user" class="btn-switch" type="button">Switch</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="toast" class="toast hidden">Saved</div>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-area">
+      <!-- 1. BILLING SCREEN -->
+      <section id="view-billing" class="billing-view">
+        <div class="catalog-pane">
+          <div id="cat-bar" class="cat-bar"></div>
+          <div id="product-grid" class="product-grid"></div>
+        </div>
+
+        <aside class="cart-pane">
+          <div class="cart-head">
+            <div>
+              <div style="font-size:0.68rem;font-weight:800;color:var(--muted);text-transform:uppercase;">Current Bill</div>
+              <div class="cart-bill-no">Bill #<span id="cart-bill-no">1001</span></div>
+            </div>
+            <button id="btn-clear-cart" class="btn-clear-cart" type="button">Clear</button>
+          </div>
+
+          <div id="cart-items" class="cart-items"></div>
+
+          <div class="cart-foot">
+            <div class="cart-summary">
+              <span>Items: <strong id="sum-count">0</strong></span>
+              <span>Sub: <strong id="sum-sub">₹0</strong></span>
+              <span>Wt: <strong id="sum-wt">0 g</strong></span>
+            </div>
+
+            <!-- Final Bill Total Vertical Scroll Wheel -->
+            <div class="wheel-box">
+              <div class="wheel-head">
+                <span>Final Bill Total</span>
+                <span id="cart-adj-badge" class="wheel-adj hidden"></span>
+              </div>
+              <div class="wheel-row-wrap">
+                <button id="cart-nudge-m5" class="nudge-btn" type="button">-5</button>
+                <button id="cart-nudge-m1" class="nudge-btn" type="button">-1</button>
+                <div class="drum">
+                  <div class="drum-band"></div>
+                  <div id="cart-wheel" class="drum-scroll"></div>
+                </div>
+                <button id="cart-nudge-p1" class="nudge-btn" type="button">+1</button>
+                <button id="cart-nudge-p5" class="nudge-btn" type="button">+5</button>
+              </div>
+              <div class="round-btns">
+                <button id="cart-r5" class="round-btn" type="button">Round ₹5</button>
+                <button id="cart-r10" class="round-btn" type="button">Round ₹10</button>
+                <button id="cart-reset" class="round-btn reset" type="button">Reset</button>
+              </div>
+            </div>
+
+            <button id="btn-complete-bill" class="btn-complete" type="button" disabled>✓ COMPLETE BILL</button>
+          </div>
+        </aside>
+      </section>
+
+      <!-- 2. ADMIN & REPORTS SCREEN (OWNER ONLY) -->
+      <section id="view-admin" class="admin-view hidden">
+        <div class="admin-subtabs">
+          <button id="st-dash" class="subtab active" type="button">DASHBOARD &amp; GRAPHS</button>
+          <button id="st-cats" class="subtab" type="button">CATEGORIES</button>
+          <button id="st-prods" class="subtab" type="button">PRODUCTS &amp; STOCK</button>
+          <button id="st-bills" class="subtab" type="button">BILL HISTORY</button>
+          <button id="st-staff" class="subtab" type="button">STAFF &amp; ACTIVITY</button>
+          <button id="st-receipt" class="subtab" type="button">RECEIPT &amp; PRINTER</button>
+        </div>
+
+        <!-- Sub-tab: Dashboard & Graphs -->
+        <div id="pn-dash" class="admin-body">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-lbl">Today's Revenue</div>
+              <div id="kpi-rev" class="kpi-val">₹0</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-lbl">Total Bills</div>
+              <div id="kpi-bills" class="kpi-val">0</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-lbl">Total Weight Sold</div>
+              <div id="kpi-wt" class="kpi-val">0.0 kg</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-lbl">Low Stock Alerts</div>
+              <div id="kpi-low" class="kpi-val" style="color:var(--amber);">0</div>
+            </div>
+          </div>
+
+          <div class="charts-grid">
+            <div class="card">
+              <div class="card-title">Sales by Category (₹ &amp; kg)</div>
+              <div id="chart-cats" class="bar-list"></div>
+            </div>
+            <div class="card">
+              <div class="card-title">Sales by Staff (₹)</div>
+              <div id="chart-staff" class="bar-list"></div>
+            </div>
+          </div>
+
+          <div class="charts-grid">
+            <div class="card">
+              <div class="card-title">Top-Selling Products (kg sold)</div>
+              <div id="chart-top" class="bar-list"></div>
+            </div>
+            <div class="card">
+              <div class="card-title">Current Stock Levels (kg remaining)</div>
+              <div id="chart-stock" class="bar-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-tab: Categories -->
+        <div id="pn-cats" class="admin-body hidden">
+          <div class="card">
+            <div class="card-title">Add / Edit Category</div>
+            <div class="form-row">
+              <div class="field" style="max-width:110px;">
+                <label>Icon / Emoji</label>
+                <input id="cat-icon-in" class="input" type="text" value="🥩" />
+              </div>
+              <div class="field">
+                <label>Category Name</label>
+                <input id="cat-name-in" class="input" type="text" placeholder="e.g. Mutton, Eggs" />
+              </div>
+              <button id="btn-save-cat" class="btn-primary" type="button">+ Save Category</button>
+              <button id="btn-cancel-cat" class="btn-soft-sm hidden" type="button" style="padding:10px 14px;">Cancel</button>
+            </div>
+          </div>
+          <div class="card table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Icon</th>
+                  <th>Category Name</th>
+                  <th>Products</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="cats-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Sub-tab: Products & Stock -->
+        <div id="pn-prods" class="admin-body hidden">
+          <div class="card">
+            <div class="card-title">Add / Edit Product</div>
+            <div class="form-row">
+              <div class="field">
+                <label>Product Name</label>
+                <input id="prod-name-in" class="input" type="text" placeholder="e.g. Broiler Skinless" />
+              </div>
+              <div class="field">
+                <label>Category</label>
+                <select id="prod-cat-in" class="input"></select>
+              </div>
+              <div class="field" style="max-width:120px;">
+                <label>Price ₹/kg</label>
+                <input id="prod-price-in" class="input" type="number" placeholder="240" />
+              </div>
+              <div class="field" style="max-width:120px;">
+                <label>Stock (kg)</label>
+                <input id="prod-stock-in" class="input" type="number" step="0.1" placeholder="20" />
+              </div>
+              <div class="field" style="max-width:190px;">
+                <label>Image (optional)</label>
+                <input id="prod-img-in" class="input" type="file" accept="image/*" style="padding:6px;" />
+              </div>
+              <button id="btn-save-prod" class="btn-primary" type="button">+ Save Product</button>
+              <button id="btn-cancel-prod" class="btn-soft-sm hidden" type="button" style="padding:10px 14px;">Cancel</button>
+            </div>
+          </div>
+
+          <div class="card table-wrap">
+            <div style="padding:10px 14px;display:flex;align-items:center;justify-content:space-between;background:var(--bg);border-bottom:1px solid var(--primary-border);gap:10px;flex-wrap:wrap;">
+              <strong style="font-size:0.84rem;color:var(--primary);">Filter by Category:</strong>
+              <select id="prod-filter-cat" class="input" style="padding:6px 10px;min-height:36px;"></select>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Category</th>
+                  <th>Price / kg</th>
+                  <th>Stock (kg)</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="prods-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Sub-tab: Bill History -->
+        <div id="pn-bills" class="admin-body hidden">
+          <div class="card table-wrap">
+            <div style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--bg);border-bottom:1px solid var(--primary-border);">
+              <input id="bill-search-in" class="input" type="text" placeholder="Search Bill #..." style="max-width:200px;min-height:38px;" />
+              <div style="display:flex;align-items:center;gap:8px;">
+                <strong style="font-size:0.82rem;color:var(--primary);">Staff:</strong>
+                <select id="bill-filter-staff" class="input" style="min-height:38px;"></select>
+              </div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Bill #</th>
+                  <th>Date &amp; Time</th>
+                  <th>Billed By</th>
+                  <th>Items</th>
+                  <th>Total Wt</th>
+                  <th>Cash Total</th>
+                  <th class="text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="bills-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Sub-tab: Staff & Activity -->
+        <div id="pn-staff" class="admin-body hidden">
+          <div class="card">
+            <div class="card-title">Currently Active on This POS</div>
+            <div id="active-session-box" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Add / Edit Staff Profile (No PIN)</div>
+            <div class="form-row">
+              <div class="field">
+                <label>Staff Name</label>
+                <input id="staff-name-in" class="input" type="text" placeholder="e.g. Suresh" />
+              </div>
+              <div class="field" style="max-width:220px;">
+                <label>Role</label>
+                <select id="staff-role-in" class="input">
+                  <option value="worker">Worker (Billing Only)</option>
+                  <option value="owner">Owner (Full Access)</option>
+                </select>
+              </div>
+              <button id="btn-save-staff" class="btn-primary" type="button">+ Save Staff</button>
+              <button id="btn-cancel-staff" class="btn-soft-sm hidden" type="button" style="padding:10px 14px;">Cancel</button>
+            </div>
+          </div>
+
+          <div class="card table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="staff-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="card table-wrap">
+            <div style="padding:12px 14px;font-size:0.88rem;font-weight:900;color:var(--primary);border-bottom:1px solid var(--primary-border);">
+              Login &amp; Activity Log
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>User</th>
+                  <th>Role</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="activity-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Sub-tab: Receipt & Printer -->
+        <div id="pn-receipt" class="admin-body hidden">
+          <div class="receipt-designer">
+            <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card-title" style="margin-bottom:0;">Receipt Design &amp; Printer Size</div>
+
+              <div class="field">
+                <label>Shop Name</label>
+                <input id="rec-set-name" class="input" type="text" />
+              </div>
+              <div class="field">
+                <label>Address</label>
+                <input id="rec-set-addr" class="input" type="text" />
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label>Phone Number</label>
+                  <input id="rec-set-phone" class="input" type="text" />
+                </div>
+                <div class="field">
+                  <label>GST / FSSAI Note</label>
+                  <input id="rec-set-gst" class="input" type="text" placeholder="Optional" />
+                </div>
+              </div>
+              <div class="field">
+                <label>Footer Message</label>
+                <input id="rec-set-footer" class="input" type="text" />
+              </div>
+
+              <div class="field">
+                <label>Custom Logo / Header Bill Image</label>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <input id="rec-set-logo" class="input" type="file" accept="image/*" style="flex:1;padding:6px;" />
+                  <button id="btn-remove-logo" class="btn-danger-sm" type="button">Remove</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Thermal Printer Paper Width</label>
+                <div class="size-pills">
+                  <button type="button" class="size-pill" data-mm="58">58 mm</button>
+                  <button type="button" class="size-pill" data-mm="72">72 mm</button>
+                  <button type="button" class="size-pill" data-mm="80">80 mm</button>
+                  <button type="button" class="size-pill" data-mm="88">88 mm</button>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;margin-top:8px;">
+                  <span style="font-size:0.8rem;font-weight:700;color:var(--muted);">Custom (mm):</span>
+                  <input id="rec-set-mm" class="input" type="number" min="40" max="120" style="width:90px;padding:6px 10px;min-height:36px;" />
+                </div>
+              </div>
+
+              <button id="btn-save-receipt" class="btn-primary" type="button" style="padding:13px;">Save Receipt Settings</button>
+            </div>
+
+            <div class="card">
+              <div class="card-title">Live Receipt Preview (<span id="preview-mm-lbl">80</span> mm)</div>
+              <div class="receipt-stage">
+                <div id="live-receipt-preview" class="receipt-paper"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ADD TO BILL MODAL -->
+  <div id="add-modal" class="backdrop hidden">
+    <div class="modal">
+      <div class="modal-l">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div>
+              <span id="m-cat" style="font-size:0.7rem;font-weight:800;text-transform:uppercase;background:var(--primary-soft);color:var(--primary);padding:3px 9px;border-radius:99px;">Chicken</span>
+              <h2 id="m-name" style="font-size:1.3rem;font-weight:900;color:var(--text);margin-top:4px;">Product</h2>
+              <div id="m-rate" style="font-size:0.88rem;font-weight:700;color:var(--muted);">₹240 / kg</div>
+            </div>
+            <button id="m-close" type="button" style="width:36px;height:36px;border-radius:50%;background:var(--surface);border:1px solid var(--primary-border);font-size:1.3rem;font-weight:800;color:var(--muted);">×</button>
+          </div>
+
+          <div class="readout" style="margin-top:10px;">
+            <div class="readout-lbl">Quantity</div>
+            <div id="m-qty" class="readout-qty">500 g</div>
+            <div style="height:1px;background:var(--primary-border);margin:6px 0;"></div>
+            <div class="readout-lbl">Item Price</div>
+            <div id="m-price" class="readout-price">₹120</div>
+          </div>
+
+          <!-- Per-Item Vertical Swipeable Scroll Wheel -->
+          <div class="wheel-box" style="margin-top:10px;background:var(--surface);">
+            <div class="wheel-head">
+              <span>Round / Adjust Price (₹)</span>
+              <span id="m-adj-badge" class="wheel-adj hidden"></span>
+            </div>
+            <div class="wheel-row-wrap">
+              <button id="m-nudge-m1" class="nudge-btn" type="button">-1</button>
+              <div class="drum">
+                <div class="drum-band"></div>
+                <div id="m-wheel" class="drum-scroll"></div>
+              </div>
+              <button id="m-nudge-p1" class="nudge-btn" type="button">+1</button>
+            </div>
+            <div class="round-btns">
+              <button id="m-r5" class="round-btn" type="button">Round ₹5</button>
+              <button id="m-r10" class="round-btn" type="button">Round ₹10</button>
+              <button id="m-reset" class="round-btn reset" type="button">Reset</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div id="m-preset-lbl" style="font-size:0.7rem;font-weight:800;text-transform:uppercase;color:var(--muted);margin-bottom:5px;">Quick Tap Weights</div>
+          <div id="m-presets" class="presets"></div>
+        </div>
+      </div>
+
+      <div class="modal-r">
+        <div class="unit-tabs">
+          <button id="u-g" class="unit-tab active" type="button">GRAMS (g)</button>
+          <button id="u-kg" class="unit-tab" type="button">KG (kg)</button>
+          <button id="u-price" class="unit-tab" type="button">PRICE (₹)</button>
+        </div>
+
+        <div class="keypad">
+          <button class="key" data-k="1" type="button">1</button>
+          <button class="key" data-k="2" type="button">2</button>
+          <button class="key" data-k="3" type="button">3</button>
+          <button class="key" data-k="4" type="button">4</button>
+          <button class="key" data-k="5" type="button">5</button>
+          <button class="key" data-k="6" type="button">6</button>
+          <button class="key" data-k="7" type="button">7</button>
+          <button class="key" data-k="8" type="button">8</button>
+          <button class="key" data-k="9" type="button">9</button>
+          <button class="key" data-k="." type="button">.</button>
+          <button class="key" data-k="0" type="button">0</button>
+          <button class="key back" data-k="back" type="button">⌫</button>
+        </div>
+
+        <div class="modal-actions">
+          <button id="m-clear" class="btn-clear-k" type="button">CLEAR</button>
+          <button id="m-add" class="btn-add-k" type="button">ADD TO BILL</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RECEIPT PREVIEW MODAL -->
+  <div id="receipt-modal" class="backdrop hidden">
+    <div class="modal" style="max-width:680px;flex-direction:column;">
+      <div style="padding:12px 16px;background:var(--primary-soft);border-bottom:1px solid var(--primary-border);display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:1.05rem;color:var(--primary);">Cash Receipt Preview (<span id="rm-mm">80</span> mm)</strong>
+        <button id="rm-close" type="button" style="font-size:1.4rem;font-weight:900;color:var(--muted);">×</button>
+      </div>
+      <div class="receipt-stage" style="flex:1;overflow-y:auto;border-radius:0;">
+        <div id="receipt-paper" class="receipt-paper"></div>
+      </div>
+      <div style="padding:12px 16px;display:flex;gap:10px;background:var(--surface);border-top:1px solid var(--primary-border);">
+        <button id="rm-print" class="btn-primary" type="button" style="flex:1;padding:13px;font-size:1rem;">🖨️ Print Receipt</button>
+        <button id="rm-new" class="btn-complete" type="button" style="flex:1;padding:13px;font-size:1rem;">✓ New Bill</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- APPLICATION SCRIPT -->
+  <script>
+    (function () {
+      'use strict';
+
+      var DEFAULT_STAFF = [
+        { id: 'u_ravi', name: 'Ravi', role: 'owner', active: true },
+        { id: 'u_karthik', name: 'Karthik', role: 'worker', active: true },
+        { id: 'u_priya', name: 'Priya', role: 'worker', active: true }
+      ];
+
+      var DEFAULT_CATEGORIES = [
+        { id: 'cat_chicken', name: 'Chicken', icon: '🍗' },
+        { id: 'cat_fish', name: 'Fish', icon: '🐟' }
+      ];
+
+      var DEFAULT_PRODUCTS = [
+        { id: 'p1', name: 'Broiler Chicken Skinless', categoryId: 'cat_chicken', price: 240, stockKg: 25, img: '' },
+        { id: 'p2', name: 'Chicken Curry Cut', categoryId: 'cat_chicken', price: 220, stockKg: 30, img: '' },
+        { id: 'p3', name: 'Chicken Breast Boneless', categoryId: 'cat_chicken', price: 340, stockKg: 14, img: '' },
+        { id: 'p4', name: 'Chicken Wings', categoryId: 'cat_chicken', price: 260, stockKg: 12, img: '' },
+        { id: 'p5', name: 'Chicken Drumsticks', categoryId: 'cat_chicken', price: 280, stockKg: 15, img: '' },
+        { id: 'p6', name: 'Chicken Liver', categoryId: 'cat_chicken', price: 180, stockKg: 8, img: '' },
+        { id: 'p7', name: 'Seer Fish Vanjaram', categoryId: 'cat_fish', price: 950, stockKg: 10, img: '' },
+        { id: 'p8', name: 'Rohu Curry Cut', categoryId: 'cat_fish', price: 260, stockKg: 18, img: '' },
+        { id: 'p9', name: 'Salmon Fillet', categoryId: 'cat_fish', price: 1250, stockKg: 6, img: '' },
+        { id: 'p10', name: 'Prawns Cleaned', categoryId: 'cat_fish', price: 620, stockKg: 9, img: '' },
+        { id: 'p11', name: 'Sardine Mathi', categoryId: 'cat_fish', price: 220, stockKg: 20, img: '' },
+        { id: 'p12', name: 'Mackerel Ayala', categoryId: 'cat_fish', price: 280, stockKg: 16, img: '' }
+      ];
+
+      var DEFAULT_RECEIPT = {
+        shopName: 'FreshCut Meats',
+        address: 'Main Road, Salem, TN',
+        phone: '98765 43210',
+        gst: '',
+        footer: 'Thank you! Visit again.',
+        logo: '',
+        widthMm: 80
+      };
+
+      function loadJSON(key, fallback) {
+        try {
+          var v = localStorage.getItem(key);
+          return v ? JSON.parse(v) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function saveJSON(key, val) {
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch (e) {}
+      }
+
+      var state = {
+        staff: loadJSON('fc_pos_staff_v1', DEFAULT_STAFF),
+        activityLog: loadJSON('fc_pos_activity_v1', []),
+        categories: loadJSON('fc_pos_cats_v1', DEFAULT_CATEGORIES),
+        products: loadJSON('fc_pos_prods_v1', DEFAULT_PRODUCTS),
+        bills: loadJSON('fc_pos_bills_v1', []),
+        receipt: Object.assign({}, DEFAULT_RECEIPT, loadJSON('fc_pos_receipt_v1', {})),
+        nextBillNo: parseInt(localStorage.getItem('fc_pos_next_bill_v1') || '1001', 10) || 1001,
+        currentUser: null,
+        sessionStartTs: 0,
+        sessionStartStr: '',
+        activeCatId: null,
+        cart: [],
+        cartTotalOverride: null,
+        selProd: null,
+        unit: 'g',
+        inputStr: '500',
+        modalPriceOverride: null,
+        editingCatId: null,
+        editingProdId: null,
+        editingStaffId: null,
+        pendingProdImg: '',
+        expandedBillNo: null,
+        mTimer: null,
+        cTimer: null
+      };
+
+      if (!Array.isArray(state.staff) || !state.staff.length) state.staff = DEFAULT_STAFF.slice();
+      if (!Array.isArray(state.categories) || !state.categories.length) state.categories = DEFAULT_CATEGORIES.slice();
+      if (!Array.isArray(state.products)) state.products = DEFAULT_PRODUCTS.slice();
+      if (!Array.isArray(state.bills)) state.bills = [];
+      if (!Array.isArray(state.activityLog)) state.activityLog = [];
+      state.activeCatId = state.categories[0].id;
+
+      function $(id) { return document.getElementById(id); }
+
+      function toast(msg) {
+        var el = $('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(el._t);
+        el._t = setTimeout(function () { el.classList.add('hidden'); }, 2200);
+      }
+
+      function nowStr() {
+        return new Date().toLocaleString('en-IN', {
+          day: '2-digit', month: '2-digit', year: '2-digit',
+          hour: '2-digit', minute: '2-digit', hour12: true
+        });
+      }
+
+      function fmtDuration(ms) {
+        var totalSec = Math.max(0, Math.floor(ms / 1000));
+        var h = Math.floor(totalSec / 3600);
+        var m = Math.floor((totalSec % 3600) / 60);
+        var s = totalSec % 60;
+        if (h > 0) return h + 'h ' + m + 'm ' + s + 's';
+        if (m > 0) return m + 'm ' + s + 's';
+        return s + 's';
+      }
+
+      function fmtWt(kg) {
+        var n = Number(kg) || 0;
+        if (n <= 0) return '0 g';
+        if (n < 1) return Math.round(n * 1000) + ' g';
+        return Number(n.toFixed(3)) + ' kg';
+      }
+
+      function getCat(id) {
+        return state.categories.find(function (c) { return c.id === id; }) || { name: 'Other', icon: '🥩' };
+      }
+
+      function persist() {
+        saveJSON('fc_pos_staff_v1', state.staff);
+        saveJSON('fc_pos_activity_v1', state.activityLog);
+        saveJSON('fc_pos_cats_v1', state.categories);
+        saveJSON('fc_pos_prods_v1', state.products);
+        saveJSON('fc_pos_bills_v1', state.bills);
+        saveJSON('fc_pos_receipt_v1', state.receipt);
+        try { localStorage.setItem('fc_pos_next_bill_v1', String(state.nextBillNo)); } catch (e) {}
+      }
+
+      function logActivity(user, action) {
+        state.activityLog.unshift({
+          timeStr: nowStr(),
+          userName: user ? user.name : 'System',
+          role: user ? user.role : 'worker',
+          action: action
+        });
+        if (state.activityLog.length > 100) state.activityLog = state.activityLog.slice(0, 100);
+        persist();
+      }
+
+      function applyPrintWidth() {
+        var mm = Math.max(40, Math.min(120, Number(state.receipt.widthMm) || 80));
+        $('dynamic-print-style').textContent =
+          '@media print { @page { size: ' + mm + 'mm auto; margin: 0; } ' +
+          'body * { visibility: hidden !important; } ' +
+          '#receipt-paper, #receipt-paper * { visibility: visible !important; } ' +
+          '#receipt-paper { position: fixed !important; left: 0 !important; top: 0 !important; width: ' + mm + 'mm !important; margin: 0 !important; padding: 3mm !important; box-shadow: none !important; border: none !important; } }';
+        $('rm-mm').textContent = mm;
+        $('preview-mm-lbl').textContent = mm;
+      }
+
+      function updateClock() {
+        var now = new Date();
+        $('live-clock').textContent = now.toLocaleString('en-IN', {
+          weekday: 'short', day: '2-digit', month: 'short', year: 'numeric',
+          hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
+        });
+        var durEl = $('active-session-dur');
+        if (durEl && state.sessionStartTs > 0) {
+          durEl.textContent = fmtDuration(Date.now() - state.sessionStartTs);
+        }
+      }
+
+      /* PROFILE SIGN-IN (ONE-TAP, NO PIN) */
+      function renderLoginScreen() {
+        $('login-shop-name').textContent = state.receipt.shopName || 'FreshCut Meats';
+        var grid = $('login-profile-grid');
+        var activeStaff = state.staff.filter(function (s) { return s.active !== false; });
+
+        if (!activeStaff.length) {
+          grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--muted);font-weight:700;padding:16px;">No active profiles available.</div>';
+          return;
+        }
+
+        grid.innerHTML = activeStaff.map(function (s) {
+          var isOwner = s.role === 'owner';
+          var initial = (s.name || 'U').charAt(0).toUpperCase();
+          return '<button type="button" class="staff-pick-card" data-sid="' + s.id + '">' +
+            '<div class="staff-avatar' + (isOwner ? ' owner' : '') + '">' + initial + '</div>' +
+            '<div class="staff-pick-name">' + s.name + '</div>' +
+            '<span class="role-pill' + (isOwner ? ' owner' : '') + '">' + (isOwner ? 'Owner' : 'Worker') + '</span>' +
+          '</button>';
+        }).join('');
+
+        var cards = grid.querySelectorAll('.staff-pick-card');
+        for (var i = 0; i < cards.length; i++) {
+          cards[i].addEventListener('click', function () {
+            var sid = this.getAttribute('data-sid');
+            var user = state.staff.find(function (x) { return x.id === sid; });
+            if (user && user.active !== false) signInUser(user);
+          });
+        }
+      }
+
+      function signInUser(user) {
+        state.currentUser = user;
+        state.sessionStartTs = Date.now();
+        state.sessionStartStr = nowStr();
+        logActivity(user, 'Signed in');
+
+        $('login-overlay').classList.add('hidden');
+        $('hdr-user-name').textContent = user.name;
+        $('hdr-user-role').textContent = user.role === 'owner' ? 'Owner' : 'Worker';
+
+        var isOwner = user.role === 'owner';
+        $('tab-admin').classList.toggle('hidden', !isOwner);
+
+        $('tab-billing').classList.add('active');
+        $('tab-admin').classList.remove('active');
+        $('view-billing').classList.remove('hidden');
+        $('view-admin').classList.add('hidden');
+
+        renderCategoryBar();
+        renderProductGrid();
+        renderCart(true);
+        toast('Welcome, ' + user.name + '!');
+      }
+
+      function signOutUser() {
+        if (state.currentUser) logActivity(state.currentUser, 'Switched user / Signed out');
+        state.currentUser = null;
+        state.sessionStartTs = 0;
+        state.sessionStartStr = '';
+        $('login-overlay').classList.remove('hidden');
+        renderLoginScreen();
+      }
+
+      /* DRUM PICKER */
+      function buildWheel(el, center, active, onPick) {
+        var min = Math.max(0, center - 25);
+        var max = Math.max(center + 25, active + 10);
+        var html = '<div class="drum-pad"></div>';
+        var vals = [];
+        for (var v = min; v <= max; v++) {
+          vals.push(v);
+          html += '<div class="drum-item' + (v === active ? ' active' : '') + '" data-v="' + v + '">₹' + v + '</div>';
+        }
+        html += '<div class="drum-pad"></div>';
+        el.innerHTML = html;
+        var idx = vals.indexOf(active);
+        if (idx < 0) idx = 0;
+        el.scrollTop = idx * 36;
+        el._onPick = onPick;
+      }
+
+      function hookWheel(el, timerKey) {
+        el.addEventListener('scroll', function () {
+          var items = el.querySelectorAll('.drum-item');
+          if (!items.length) return;
+          var idx = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / 36)));
+          for (var i = 0; i < items.length; i++) {
+            items[i].classList.toggle('active', i === idx);
+          }
+          clearTimeout(state[timerKey]);
+          state[timerKey] = setTimeout(function () {
+            var val = parseInt(items[idx].getAttribute('data-v'), 10);
+            if (typeof el._onPick === 'function') el._onPick(val);
+          }, 80);
+        });
+      }
+
+      /* BILLING SCREEN */
+      function renderCategoryBar() {
+        var bar = $('cat-bar');
+        bar.innerHTML = state.categories.map(function (c) {
+          return '<button type="button" class="cat-btn' + (c.id === state.activeCatId ? ' active' : '') + '" data-cid="' + c.id + '">' +
+            '<span>' + c.icon + '</span><span>' + c.name + '</span>' +
+          '</button>';
+        }).join('');
+        var btns = bar.querySelectorAll('.cat-btn');
+        for (var i = 0; i < btns.length; i++) {
+          btns[i].addEventListener('click', function () {
+            state.activeCatId = this.getAttribute('data-cid');
+            renderCategoryBar();
+            renderProductGrid();
+          });
+        }
+      }
+
+      function renderProductGrid() {
+        var grid = $('product-grid');
+        var list = state.products.filter(function (p) { return p.categoryId === state.activeCatId; });
+        var cat = getCat(state.activeCatId);
+        if (!list.length) {
+          grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted);font-weight:700;">No products in this category yet.</div>';
+          return;
+        }
+        grid.innerHTML = list.map(function (p) {
+          var stk = Number(p.stockKg) || 0;
+          var stkClass = stk <= 0 ? 'out' : (stk < 5 ? 'low' : '');
+          var stkTxt = stk <= 0 ? 'Out' : (Number(stk.toFixed(2)) + ' kg left');
+          var media = p.img
+            ? '<img src="' + p.img + '" alt="' + p.name + '" />'
+            : '<span class="product-emoji">' + cat.icon + '</span>';
+          return '<button type="button" class="product-card" data-pid="' + p.id + '">' +
+            '<div class="product-img-box">' +
+              '<span class="stock-badge ' + stkClass + '">' + stkTxt + '</span>' +
+              media +
+            '</div>' +
+            '<div class="product-meta">' +
+              '<div class="product-title">' + p.name + '</div>' +
+              '<div class="product-price">₹' + p.price + ' / kg</div>' +
+            '</div>' +
+          '</button>';
+        }).join('');
+        var cards = grid.querySelectorAll('.product-card');
+        for (var i = 0; i < cards.length; i++) {
+          cards[i].addEventListener('click', function () {
+            openAddModal(this.getAttribute('data-pid'));
+          });
+        }
+      }
+
+      /* ADD TO BILL MODAL */
+      function mWeightKg() {
+        var v = parseFloat(state.inputStr) || 0;
+        if (state.unit === 'g') return v / 1000;
+        if (state.unit === 'kg') return v;
+        return state.selProd && state.selProd.price > 0 ? v / state.selProd.price : 0;
+      }
+
+      function mBasePrice() {
+        if (state.unit === 'price') return Math.max(0, Math.round(parseFloat(state.inputStr) || 0));
+        return Math.max(0, Math.round(mWeightKg() * (state.selProd ? state.selProd.price : 0)));
+      }
+
+      function mFinalPrice() {
+        return state.modalPriceOverride !== null ? state.modalPriceOverride : mBasePrice();
+      }
+
+      function renderModalPresets() {
+        var wrap = $('m-presets');
+        var list;
+        if (state.unit === 'price') {
+          $('m-preset-lbl').textContent = 'Quick Tap Amounts (₹)';
+          list = [50, 100, 150, 200, 300, 500].map(function (x) { return { l: '₹' + x, v: String(x), u: 'price' }; });
+        } else {
+          $('m-preset-lbl').textContent = 'Quick Tap Weights';
+          list = [
+            { l: '250 g', v: '250', u: 'g' },
+            { l: '500 g', v: '500', u: 'g' },
+            { l: '750 g', v: '750', u: 'g' },
+            { l: '1 kg', v: '1', u: 'kg' },
+            { l: '1.5 kg', v: '1.5', u: 'kg' },
+            { l: '2 kg', v: '2', u: 'kg' }
+          ];
+        }
+        wrap.innerHTML = list.map(function (it) {
+          return '<button type="button" class="preset-btn" data-v="' + it.v + '" data-u="' + it.u + '">' + it.l + '</button>';
+        }).join('');
+        var bs = wrap.querySelectorAll('.preset-btn');
+        for (var i = 0; i < bs.length; i++) {
+          bs[i].addEventListener('click', function () {
+            state.unit = this.getAttribute('data-u');
+            state.inputStr = this.getAttribute('data-v');
+            state.modalPriceOverride = null;
+            updateModalUnitTabs();
+            renderModalPresets();
+            updateModalUI(true);
+          });
+        }
+      }
+
+      function updateModalUnitTabs() {
+        $('u-g').classList.toggle('active', state.unit === 'g');
+        $('u-kg').classList.toggle('active', state.unit === 'kg');
+        $('u-price').classList.toggle('active', state.unit === 'price');
+      }
+
+      function updateModalUI(rebuildWheel) {
+        var kg = mWeightKg();
+        var base = mBasePrice();
+        var fin = mFinalPrice();
+        var diff = fin - base;
+
+        $('m-qty').textContent = fmtWt(kg);
+        $('m-price').textContent = '₹' + fin;
+
+        var b = $('m-adj-badge');
+        if (diff !== 0) {
+          b.classList.remove('hidden');
+          b.textContent = diff > 0 ? '+₹' + diff : '-₹' + Math.abs(diff);
+        } else {
+          b.classList.add('hidden');
+        }
+
+        if (rebuildWheel) {
+          buildWheel($('m-wheel'), base, fin, function (val) {
+            state.modalPriceOverride = val === base ? null : val;
+            if (state.unit === 'price') state.inputStr = String(val);
+            updateModalUI(false);
+          });
+        }
+      }
+
+      function openAddModal(prodId) {
+        var p = state.products.find(function (x) { return x.id === prodId; });
+        if (!p) return;
+        state.selProd = p;
+        state.unit = 'g';
+        state.inputStr = '500';
+        state.modalPriceOverride = null;
+        var cat = getCat(p.categoryId);
+        $('m-cat').textContent = cat.icon + ' ' + cat.name;
+        $('m-name').textContent = p.name;
+        $('m-rate').textContent = '₹' + p.price + ' / kg';
+        updateModalUnitTabs();
+        renderModalPresets();
+        $('add-modal').classList.remove('hidden');
+        updateModalUI(true);
+      }
+
+      function closeAddModal() {
+        $('add-modal').classList.add('hidden');
+        state.selProd = null;
+      }
+
+      /* CART */
+      function cartSub() {
+        return state.cart.reduce(function (s, i) { return s + i.total; }, 0);
+      }
+      function cartTotal() {
+        return state.cart.length ? (state.cartTotalOverride !== null ? state.cartTotalOverride : cartSub()) : 0;
+      }
+
+      function renderCart(rebuildWheel) {
+        if (rebuildWheel === undefined) rebuildWheel = true;
+        $('cart-bill-no').textContent = state.nextBillNo;
+        var box = $('cart-items');
+        if (!state.cart.length) {
+          state.cartTotalOverride = null;
+          box.innerHTML = '<div class="cart-empty"><div style="font-size:2.3rem;">🧺</div><div style="font-weight:800;">Bill is empty</div><div style="font-size:0.78rem;">Tap any product card to add</div></div>';
+        } else {
+          box.innerHTML = state.cart.map(function (it, idx) {
+            var tag = it.total !== it.origTotal ? '<span class="tag-rounded">Rounded</span>' : '';
+            return '<div class="cart-row">' +
+              '<div class="cart-row-info">' +
+                '<div class="cart-row-name">' + it.name + '</div>' +
+                '<div class="cart-row-sub">' + fmtWt(it.weightKg) + ' × ₹' + it.price + '/kg</div>' +
+                '<div class="cart-row-price">₹' + it.total + ' ' + tag + '</div>' +
+              '</div>' +
+              '<button type="button" class="btn-trash" data-rm="' + idx + '" title="Remove">' +
+                '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>' +
+              '</button>' +
+            '</div>';
+          }).join('');
+          var rms = box.querySelectorAll('.btn-trash');
+          for (var i = 0; i < rms.length; i++) {
+            rms[i].addEventListener('click', function () {
+              state.cart.splice(parseInt(this.getAttribute('data-rm'), 10), 1);
+              renderCart(true);
+            });
+          }
+        }
+
+        var sub = cartSub();
+        var tot = cartTotal();
+        var wt = state.cart.reduce(function (s, i) { return s + i.weightKg; }, 0);
+        $('sum-count').textContent = state.cart.length;
+        $('sum-sub').textContent = '₹' + sub;
+        $('sum-wt').textContent = fmtWt(wt);
+        $('btn-complete-bill').disabled = state.cart.length === 0;
+
+        var diff = tot - sub;
+        var badge = $('cart-adj-badge');
+        if (diff !== 0 && state.cart.length) {
+          badge.classList.remove('hidden');
+          badge.textContent = diff > 0 ? '+₹' + diff : '-₹' + Math.abs(diff);
+        } else {
+          badge.classList.add('hidden');
+        }
+
+        if (rebuildWheel) {
+          buildWheel($('cart-wheel'), sub, tot, function (val) {
+            if (!state.cart.length) return;
+            state.cartTotalOverride = val === sub ? null : val;
+            renderCart(false);
+          });
+        }
+      }
+
+      /* RECEIPT */
+      function receiptHTML(bill) {
+        var r = state.receipt;
+        var mm = Math.max(40, Math.min(120, Number(r.widthMm) || 80));
+        var logo = r.logo ? '<img src="' + r.logo + '" class="rec-logo" alt="Logo" />' : '';
+        var rows = bill.items.map(function (i) {
+          return '<div class="rec-item"><span class="rc-n">' + i.name + '</span><span class="rc-w">' + fmtWt(i.weightKg) + '</span><span class="rc-a">₹' + i.total + '</span></div>';
+        }).join('');
+        var diff = bill.total - bill.subtotal;
+        var adjHtml = diff !== 0
+          ? '<div class="rec-row"><span>Subtotal:</span><span>₹' + bill.subtotal + '</span></div>' +
+            '<div class="rec-row"><span>' + (diff > 0 ? 'Rounding:' : 'Adjustment:') + '</span><span>' + (diff > 0 ? '+₹' + diff : '-₹' + Math.abs(diff)) + '</span></div>'
+          : '';
+        return '<div style="width:' + Math.round(mm * 3.6) + 'px;max-width:100%;">' +
+          '<div class="rec-center">' +
+            logo +
+            '<div style="font-size:15px;font-weight:700;text-transform:uppercase;">' + (r.shopName || 'FreshCut Meats') + '</div>' +
+            (r.address ? '<div style="font-size:10px;">' + r.address + '</div>' : '') +
+            (r.phone ? '<div style="font-size:10px;">Ph: ' + r.phone + '</div>' : '') +
+            (r.gst ? '<div style="font-size:10px;">' + r.gst + '</div>' : '') +
+          '</div>' +
+          '<div class="rec-dash"></div>' +
+          '<div class="rec-row" style="font-size:10px;"><span>Bill #' + bill.billNo + '</span><span>' + bill.dateStr + '</span></div>' +
+          '<div class="rec-row" style="font-size:10px;"><span>Billed By:</span><span>' + (bill.billedBy || 'Staff') + '</span></div>' +
+          '<div class="rec-head"><span class="rc-n">ITEM</span><span class="rc-w">WT</span><span class="rc-a">AMT</span></div>' +
+          rows +
+          '<div class="rec-dash"></div>' +
+          adjHtml +
+          '<div class="rec-row" style="font-size:14px;font-weight:700;"><span>CASH TOTAL:</span><span>₹' + bill.total + '</span></div>' +
+          '<div class="rec-dash"></div>' +
+          '<div class="rec-center" style="font-size:10px;font-weight:700;">' + (r.footer || 'Thank you! Visit again.') + '</div>' +
+        '</div>';
+      }
+
+      function showReceiptModal(bill) {
+        applyPrintWidth();
+        $('receipt-paper').style.width = (Math.max(40, Math.min(120, Number(state.receipt.widthMm) || 80)) * 3.6) + 'px';
+        $('receipt-paper').innerHTML = receiptHTML(bill);
+        $('receipt-modal').classList.remove('hidden');
+      }
+
+      function completeBill() {
+        if (!state.cart.length) return;
+        var items = state.cart.map(function (i) { return Object.assign({}, i); });
+        var sub = cartSub();
+        var tot = cartTotal();
+        var wt = items.reduce(function (s, i) { return s + i.weightKg; }, 0);
+        var billedBy = state.currentUser ? state.currentUser.name : 'Staff';
+        var bill = {
+          billNo: state.nextBillNo,
+          ts: Date.now(),
+          dateStr: nowStr(),
+          billedBy: billedBy,
+          billedById: state.currentUser ? state.currentUser.id : '',
+          items: items,
+          subtotal: sub,
+          total: tot,
+          totalWeightKg: wt
+        };
+        items.forEach(function (it) {
+          var p = state.products.find(function (x) { return x.id === it.productId; });
+          if (p) p.stockKg = Math.max(0, Number(((Number(p.stockKg) || 0) - it.weightKg).toFixed(3)));
+        });
+        state.bills.unshift(bill);
+        state.nextBillNo += 1;
+        state.cart = [];
+        state.cartTotalOverride = null;
+        logActivity(state.currentUser, 'Completed Bill #' + bill.billNo + ' (₹' + bill.total + ')');
+        persist();
+        renderCart(true);
+        renderProductGrid();
+        showReceiptModal(bill);
+        toast('Bill #' + bill.billNo + ' completed');
+      }
+
+      /* ADMIN PANELS */
+      function renderDashboard() {
+        var today = new Date().toDateString();
+        var tBills = state.bills.filter(function (b) { return new Date(b.ts).toDateString() === today; });
+        var rev = tBills.reduce(function (s, b) { return s + b.total; }, 0);
+        var wt = tBills.reduce(function (s, b) { return s + b.totalWeightKg; }, 0);
+        var lowCount = state.products.filter(function (p) { return (Number(p.stockKg) || 0) < 5; }).length;
+        $('kpi-rev').textContent = '₹' + rev;
+        $('kpi-bills').textContent = state.bills.length;
+        $('kpi-wt').textContent = wt.toFixed(2) + ' kg';
+        $('kpi-low').textContent = lowCount;
+
+        var catMap = {};
+        state.categories.forEach(function (c) { catMap[c.id] = { label: c.icon + ' ' + c.name, rev: 0, kg: 0 }; });
+        var staffMap = {};
+        var prodMap = {};
+        state.bills.forEach(function (b) {
+          var sName = b.billedBy || 'Staff';
+          if (!staffMap[sName]) staffMap[sName] = 0;
+          staffMap[sName] += b.total;
+          b.items.forEach(function (i) {
+            if (!catMap[i.categoryId]) catMap[i.categoryId] = { label: i.categoryName || 'Other', rev: 0, kg: 0 };
+            catMap[i.categoryId].rev += i.total;
+            catMap[i.categoryId].kg += i.weightKg;
+            if (!prodMap[i.productId]) prodMap[i.productId] = { name: i.name, kg: 0, cat: getCat(i.categoryId).icon };
+            prodMap[i.productId].kg += i.weightKg;
+          });
+        });
+
+        var catArr = Object.keys(catMap).map(function (k) { return catMap[k]; });
+        var maxCat = Math.max.apply(null, catArr.map(function (x) { return x.rev; }).concat([1]));
+        $('chart-cats').innerHTML = catArr.map(function (x) {
+          var pct = Math.round((x.rev / maxCat) * 100);
+          return '<div class="bar-item"><div class="bar-meta"><span>' + x.label + '</span><span>₹' + x.rev + ' (' + x.kg.toFixed(2) + ' kg)</span></div>' +
+            '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;"></div></div></div>';
+        }).join('');
+
+        var stKeys = Object.keys(staffMap);
+        if (!stKeys.length) {
+          $('chart-staff').innerHTML = '<div style="font-size:0.84rem;color:var(--muted);">Complete a bill to see staff sales.</div>';
+        } else {
+          var maxSt = Math.max.apply(null, stKeys.map(function (k) { return staffMap[k]; }).concat([1]));
+          $('chart-staff').innerHTML = stKeys.map(function (k) {
+            var pct = Math.round((staffMap[k] / maxSt) * 100);
+            return '<div class="bar-item"><div class="bar-meta"><span>👤 ' + k + '</span><span>₹' + staffMap[k] + '</span></div>' +
+              '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;"></div></div></div>';
+          }).join('');
+        }
+
+        var topArr = Object.keys(prodMap).map(function (k) { return prodMap[k]; }).sort(function (a, b) { return b.kg - a.kg; }).slice(0, 6);
+        if (!topArr.length) {
+          $('chart-top').innerHTML = '<div style="font-size:0.84rem;color:var(--muted);">Complete a bill to see top-selling products.</div>';
+        } else {
+          var maxP = Math.max.apply(null, topArr.map(function (x) { return x.kg; }).concat([0.1]));
+          $('chart-top').innerHTML = topArr.map(function (x) {
+            var pct = Math.round((x.kg / maxP) * 100);
+            return '<div class="bar-item"><div class="bar-meta"><span>' + x.cat + ' ' + x.name + '</span><span>' + x.kg.toFixed(2) + ' kg</span></div>' +
+              '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;"></div></div></div>';
+          }).join('');
+        }
+
+        var maxStk = Math.max.apply(null, state.products.map(function (p) { return Number(p.stockKg) || 0; }).concat([10]));
+        $('chart-stock').innerHTML = state.products.map(function (p) {
+          var stk = Number(p.stockKg) || 0;
+          var pct = Math.min(100, Math.round((stk / maxStk) * 100));
+          var cls = stk <= 0 ? 'danger' : (stk < 5 ? 'amber' : '');
+          return '<div class="bar-item"><div class="bar-meta"><span>' + p.name + '</span><span>' + stk.toFixed(2) + ' kg</span></div>' +
+            '<div class="bar-track"><div class="bar-fill ' + cls + '" style="width:' + pct + '%;"></div></div></div>';
+        }).join('');
+      }
+
+      function renderAdminCats() {
+        var tb = $('cats-tbody');
+        tb.innerHTML = state.categories.map(function (c) {
+          var cnt = state.products.filter(function (p) { return p.categoryId === c.id; }).length;
+          return '<tr><td style="font-size:1.3rem;">' + c.icon + '</td><td style="font-weight:800;">' + c.name + '</td><td>' + cnt + '</td>' +
+            '<td class="text-right"><button type="button" class="btn-soft-sm" data-ecat="' + c.id + '">Edit</button> ' +
+            '<button type="button" class="btn-danger-sm" data-dcat="' + c.id + '">Delete</button></td></tr>';
+        }).join('');
+        var es = tb.querySelectorAll('[data-ecat]');
+        for (var i = 0; i < es.length; i++) {
+          es[i].addEventListener('click', function () {
+            var id = this.getAttribute('data-ecat');
+            var c = state.categories.find(function (x) { return x.id === id; });
+            if (!c) return;
+            state.editingCatId = c.id;
+            $('cat-icon-in').value = c.icon;
+            $('cat-name-in').value = c.name;
+            $('btn-save-cat').textContent = 'Update Category';
+            $('btn-cancel-cat').classList.remove('hidden');
+          });
+        }
+        var ds = tb.querySelectorAll('[data-dcat]');
+        for (var j = 0; j < ds.length; j++) {
+          ds[j].addEventListener('click', function () {
+            var id = this.getAttribute('data-dcat');
+            if (state.categories.length <= 1) { toast('Keep at least 1 category'); return; }
+            state.categories = state.categories.filter(function (x) { return x.id !== id; });
+            if (state.activeCatId === id) state.activeCatId = state.categories[0].id;
+            persist();
+            renderAdminCats();
+            renderCategoryBar();
+            renderProductGrid();
+            toast('Category deleted');
+          });
+        }
+      }
+
+      function populateCatDropdowns() {
+        var opts = state.categories.map(function (c) { return '<option value="' + c.id + '">' + c.icon + ' ' + c.name + '</option>'; }).join('');
+        $('prod-cat-in').innerHTML = opts;
+        $('prod-filter-cat').innerHTML = '<option value="all">All Categories</option>' + opts;
+      }
+
+      function renderAdminProds() {
+        populateCatDropdowns();
+        var flt = $('prod-filter-cat').value || 'all';
+        var list = flt === 'all' ? state.products : state.products.filter(function (p) { return p.categoryId === flt; });
+        var tb = $('prods-tbody');
+        tb.innerHTML = list.map(function (p) {
+          var c = getCat(p.categoryId);
+          return '<tr><td style="font-weight:800;">' + p.name + '</td><td>' + c.icon + ' ' + c.name + '</td><td>₹' + p.price + '/kg</td><td>' + Number(p.stockKg || 0).toFixed(2) + ' kg</td>' +
+            '<td class="text-right"><button type="button" class="btn-soft-sm" data-ep="' + p.id + '">Edit</button> ' +
+            '<button type="button" class="btn-danger-sm" data-dp="' + p.id + '">Delete</button></td></tr>';
+        }).join('');
+        var es = tb.querySelectorAll('[data-ep]');
+        for (var i = 0; i < es.length; i++) {
+          es[i].addEventListener('click', function () {
+            var id = this.getAttribute('data-ep');
+            var p = state.products.find(function (x) { return x.id === id; });
+            if (!p) return;
+            state.editingProdId = p.id;
+            $('prod-name-in').value = p.name;
+            $('prod-cat-in').value = p.categoryId;
+            $('prod-price-in').value = p.price;
+            $('prod-stock-in').value = p.stockKg;
+            state.pendingProdImg = p.img || '';
+            $('btn-save-prod').textContent = 'Update Product';
+            $('btn-cancel-prod').classList.remove('hidden');
+          });
+        }
+        var ds = tb.querySelectorAll('[data-dp]');
+        for (var j = 0; j < ds.length; j++) {
+          ds[j].addEventListener('click', function () {
+            var id = this.getAttribute('data-dp');
+            state.products = state.products.filter(function (x) { return x.id !== id; });
+            persist();
+            renderAdminProds();
+            renderProductGrid();
+            toast('Product deleted');
+          });
+        }
+      }
+
+      function populateBillStaffFilter() {
+        var sel = $('bill-filter-staff');
+        var cur = sel.value || 'all';
+        var names = {};
+        state.staff.forEach(function (s) { names[s.name] = true; });
+        state.bills.forEach(function (b) { if (b.billedBy) names[b.billedBy] = true; });
+        sel.innerHTML = '<option value="all">All Staff</option>' +
+          Object.keys(names).map(function (n) { return '<option value="' + n + '">' + n + '</option>'; }).join('');
+        sel.value = names[cur] ? cur : 'all';
+      }
+
+      function renderBillHistory() {
+        populateBillStaffFilter();
+        var q = ($('bill-search-in').value || '').trim().toLowerCase();
+        var sFlt = $('bill-filter-staff').value || 'all';
+        var list = state.bills.filter(function (b) {
+          var matchQ = !q || String(b.billNo).indexOf(q) !== -1;
+          var matchS = sFlt === 'all' || (b.billedBy || '') === sFlt;
+          return matchQ && matchS;
+        });
+
+        var tb = $('bills-tbody');
+        if (!list.length) {
+          tb.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:26px;color:var(--muted);font-weight:700;">No bills found.</td></tr>';
+          return;
+        }
+        var html = '';
+        list.forEach(function (b) {
+          var isExp = state.expandedBillNo === b.billNo;
+          html += '<tr class="bill-item-row" data-bno="' + b.billNo + '">' +
+            '<td style="font-weight:900;color:var(--primary);">#' + b.billNo + (isExp ? ' ▲' : ' ▼') + '</td>' +
+            '<td>' + b.dateStr + '</td>' +
+            '<td style="font-weight:700;">' + (b.billedBy || 'Staff') + '</td>' +
+            '<td>' + b.items.length + ' item(s)</td>' +
+            '<td>' + fmtWt(b.totalWeightKg) + '</td>' +
+            '<td style="font-weight:900;">₹' + b.total + '</td>' +
+            '<td class="text-right"><button type="button" class="btn-soft-sm" data-reprint="' + b.billNo + '">Reprint</button></td>' +
+          '</tr>';
+          if (isExp) {
+            var rows = b.items.map(function (it) {
+              var adj = it.total !== it.origTotal ? ' (was ₹' + it.origTotal + ')' : '';
+              return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--primary-border);font-size:0.84rem;">' +
+                '<span><strong>' + it.name + '</strong> — ' + fmtWt(it.weightKg) + ' × ₹' + it.price + '/kg' + adj + '</span>' +
+                '<strong>₹' + it.total + '</strong>' +
+              '</div>';
+            }).join('');
+            html += '<tr><td colspan="7" class="bill-detail-cell">' + rows +
+              '<div style="display:flex;justify-content:space-between;margin-top:6px;font-weight:900;color:var(--primary);"><span>Billed By: ' + (b.billedBy || 'Staff') + '</span><span>Final Cash Total: ₹' + b.total + '</span></div>' +
+            '</td></tr>';
+          }
+        });
+        tb.innerHTML = html;
+
+        var trs = tb.querySelectorAll('.bill-item-row');
+        for (var i = 0; i < trs.length; i++) {
+          trs[i].addEventListener('click', function (e) {
+            if (e.target.getAttribute('data-reprint')) return;
+            var bno = parseInt(this.getAttribute('data-bno'), 10);
+            state.expandedBillNo = state.expandedBillNo === bno ? null : bno;
+            renderBillHistory();
+          });
+        }
+        var rps = tb.querySelectorAll('[data-reprint]');
+        for (var j = 0; j < rps.length; j++) {
+          rps[j].addEventListener('click', function (e) {
+            e.stopPropagation();
+            var bno = parseInt(this.getAttribute('data-reprint'), 10);
+            var bill = state.bills.find(function (x) { return x.billNo === bno; });
+            if (bill) showReceiptModal(bill);
+          });
+        }
+      }
+
+      function renderStaffPanel() {
+        var box = $('active-session-box');
+        if (state.currentUser) {
+          box.innerHTML =
+            '<div>' +
+              '<div style="font-size:1.1rem;font-weight:900;color:var(--primary);">● ' + state.currentUser.name + ' (' + (state.currentUser.role === 'owner' ? 'Owner' : 'Worker') + ')</div>' +
+              '<div style="font-size:0.84rem;color:var(--muted);font-weight:600;">Signed in at: ' + state.sessionStartStr + ' &bull; Active: <strong id="active-session-dur">' + fmtDuration(Date.now() - state.sessionStartTs) + '</strong></div>' +
+            '</div>' +
+            '<button id="btn-panel-switch" type="button" class="btn-soft-sm" style="padding:9px 14px;">Switch User</button>';
+          $('btn-panel-switch').addEventListener('click', signOutUser);
+        } else {
+          box.innerHTML = '<div style="color:var(--muted);font-weight:700;">No active session</div>';
+        }
+
+        var tb = $('staff-tbody');
+        tb.innerHTML = state.staff.map(function (s) {
+          var isOwner = s.role === 'owner';
+          var isActive = s.active !== false;
+          return '<tr>' +
+            '<td style="font-weight:800;">' + s.name + '</td>' +
+            '<td><span class="role-pill' + (isOwner ? ' owner' : '') + '">' + (isOwner ? 'Owner' : 'Worker') + '</span></td>' +
+            '<td>' + (isActive ? '<strong style="color:var(--primary);">Active</strong>' : '<strong style="color:var(--danger);">Disabled</strong>') + '</td>' +
+            '<td class="text-right">' +
+              '<button type="button" class="btn-soft-sm" data-estaff="' + s.id + '">Edit</button> ' +
+              '<button type="button" class="btn-soft-sm" data-tstaff="' + s.id + '">' + (isActive ? 'Disable' : 'Enable') + '</button> ' +
+              '<button type="button" class="btn-danger-sm" data-dstaff="' + s.id + '">Delete</button>' +
+            '</td>' +
+          '</tr>';
+        }).join('');
+
+        var es = tb.querySelectorAll('[data-estaff]');
+        for (var i = 0; i < es.length; i++) {
+          es[i].addEventListener('click', function () {
+            var id = this.getAttribute('data-estaff');
+            var s = state.staff.find(function (x) { return x.id === id; });
+            if (!s) return;
+            state.editingStaffId = s.id;
+            $('staff-name-in').value = s.name;
+            $('staff-role-in').value = s.role;
+            $('btn-save-staff').textContent = 'Update Staff';
+            $('btn-cancel-staff').classList.remove('hidden');
+          });
+        }
+
+        var ts = tb.querySelectorAll('[data-tstaff]');
+        for (var j = 0; j < ts.length; j++) {
+          ts[j].addEventListener('click', function () {
+            var id = this.getAttribute('data-tstaff');
+            var s = state.staff.find(function (x) { return x.id === id; });
+            if (!s) return;
+            s.active = s.active === false;
+            persist();
+            renderStaffPanel();
+            renderLoginScreen();
+            toast(s.name + (s.active ? ' enabled' : ' disabled'));
+          });
+        }
+
+        var ds = tb.querySelectorAll('[data-dstaff]');
+        for (var k = 0; k < ds.length; k++) {
+          ds[k].addEventListener('click', function () {
+            var id = this.getAttribute('data-dstaff');
+            if (state.staff.length <= 1) { toast('Keep at least 1 staff profile'); return; }
+            state.staff = state.staff.filter(function (x) { return x.id !== id; });
+            persist();
+            renderStaffPanel();
+            renderLoginScreen();
+            toast('Staff deleted');
+          });
+        }
+
+        var actTb = $('activity-tbody');
+        if (!state.activityLog.length) {
+          actTb.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px;">No activity yet.</td></tr>';
+        } else {
+          actTb.innerHTML = state.activityLog.slice(0, 50).map(function (a) {
+            return '<tr>' +
+              '<td>' + a.timeStr + '</td>' +
+              '<td style="font-weight:800;">' + a.userName + '</td>' +
+              '<td>' + (a.role === 'owner' ? 'Owner' : 'Worker') + '</td>' +
+              '<td>' + a.action + '</td>' +
+            '</tr>';
+          }).join('');
+        }
+      }
+
+      function renderReceiptSettings() {
+        var r = state.receipt;
+        $('rec-set-name').value = r.shopName || '';
+        $('rec-set-addr').value = r.address || '';
+        $('rec-set-phone').value = r.phone || '';
+        $('rec-set-gst').value = r.gst || '';
+        $('rec-set-footer').value = r.footer || '';
+        $('rec-set-mm').value = r.widthMm || 80;
+        var pills = document.querySelectorAll('.size-pill');
+        for (var i = 0; i < pills.length; i++) {
+          pills[i].classList.toggle('active', Number(pills[i].getAttribute('data-mm')) === Number(r.widthMm));
+        }
+        updateLiveReceiptPreview();
+      }
+
+      function updateLiveReceiptPreview() {
+        var sample = {
+          billNo: 1001,
+          dateStr: nowStr(),
+          billedBy: state.currentUser ? state.currentUser.name : 'Ravi',
+          items: [
+            { name: 'Broiler Skinless', weightKg: 1, price: 240, total: 240 },
+            { name: 'Seer Fish', weightKg: 0.5, price: 950, total: 475 }
+          ],
+          subtotal: 715,
+          total: 720
+        };
+        applyPrintWidth();
+        $('live-receipt-preview').innerHTML = receiptHTML(sample);
+      }
+
+      /* EVENT WIRING */
+      function bindEvents() {
+        $('btn-switch-user').addEventListener('click', signOutUser);
+
+        $('tab-billing').addEventListener('click', function () {
+          this.classList.add('active');
+          $('tab-admin').classList.remove('active');
+          $('view-billing').classList.remove('hidden');
+          $('view-admin').classList.add('hidden');
+        });
+
+        $('tab-admin').addEventListener('click', function () {
+          if (!state.currentUser || state.currentUser.role !== 'owner') {
+            toast('Owner access required');
+            return;
+          }
+          this.classList.add('active');
+          $('tab-billing').classList.remove('active');
+          $('view-billing').classList.add('hidden');
+          $('view-admin').classList.remove('hidden');
+          renderDashboard();
+        });
+
+        ['dash', 'cats', 'prods', 'bills', 'staff', 'receipt'].forEach(function (t) {
+          $('st-' + t).addEventListener('click', function () {
+            ['dash', 'cats', 'prods', 'bills', 'staff', 'receipt'].forEach(function (x) {
+              $('st-' + x).classList.toggle('active', x === t);
+              $('pn-' + x).classList.toggle('hidden', x !== t);
+            });
+            if (t === 'dash') renderDashboard();
+            if (t === 'cats') renderAdminCats();
+            if (t === 'prods') renderAdminProds();
+            if (t === 'bills') renderBillHistory();
+            if (t === 'staff') renderStaffPanel();
+            if (t === 'receipt') renderReceiptSettings();
+          });
+        });
+
+        $('btn-save-cat').addEventListener('click', function () {
+          var icon = $('cat-icon-in').value.trim() || '🥩';
+          var name = $('cat-name-in').value.trim();
+          if (!name) { toast('Enter category name'); return; }
+          if (state.editingCatId) {
+            var c = state.categories.find(function (x) { return x.id === state.editingCatId; });
+            if (c) { c.icon = icon; c.name = name; }
+            state.editingCatId = null;
+            $('btn-save-cat').textContent = '+ Save Category';
+            $('btn-cancel-cat').classList.add('hidden');
+          } else {
+            state.categories.push({ id: 'cat_' + Date.now(), name: name, icon: icon });
+          }
+          $('cat-name-in').value = '';
+          persist();
+          renderAdminCats();
+          renderCategoryBar();
+          toast('Category saved');
+        });
+
+        $('btn-cancel-cat').addEventListener('click', function () {
+          state.editingCatId = null;
+          $('cat-name-in').value = '';
+          $('btn-save-cat').textContent = '+ Save Category';
+          this.classList.add('hidden');
+        });
+
+        $('prod-img-in').addEventListener('change', function () {
+          var f = this.files && this.files[0];
+          if (!f) return;
+          var reader = new FileReader();
+          reader.onload = function (ev) { state.pendingProdImg = ev.target.result; };
+          reader.readAsDataURL(f);
+        });
+
+        $('prod-filter-cat').addEventListener('change', renderAdminProds);
+
+        $('btn-save-prod').addEventListener('click', function () {
+          var name = $('prod-name-in').value.trim();
+          var catId = $('prod-cat-in').value;
+          var price = parseFloat($('prod-price-in').value);
+          var stk = parseFloat($('prod-stock-in').value) || 0;
+          if (!name || !(price > 0)) { toast('Enter name and price'); return; }
+          if (state.editingProdId) {
+            var p = state.products.find(function (x) { return x.id === state.editingProdId; });
+            if (p) { p.name = name; p.categoryId = catId; p.price = price; p.stockKg = stk; if (state.pendingProdImg) p.img = state.pendingProdImg; }
+            state.editingProdId = null;
+            $('btn-save-prod').textContent = '+ Save Product';
+            $('btn-cancel-prod').classList.add('hidden');
+          } else {
+            state.products.push({ id: 'p_' + Date.now(), name: name, categoryId: catId, price: price, stockKg: stk, img: state.pendingProdImg });
+          }
+          $('prod-name-in').value = '';
+          $('prod-price-in').value = '';
+          $('prod-stock-in').value = '';
+          $('prod-img-in').value = '';
+          state.pendingProdImg = '';
+          persist();
+          renderAdminProds();
+          renderProductGrid();
+          toast('Product saved');
+        });
+
+        $('btn-cancel-prod').addEventListener('click', function () {
+          state.editingProdId = null;
+          state.pendingProdImg = '';
+          $('prod-name-in').value = '';
+          $('prod-price-in').value = '';
+          $('prod-stock-in').value = '';
+          $('btn-save-prod').textContent = '+ Save Product';
+          this.classList.add('hidden');
+        });
+
+        $('bill-search-in').addEventListener('input', renderBillHistory);
+        $('bill-filter-staff').addEventListener('change', renderBillHistory);
+
+        $('btn-save-staff').addEventListener('click', function () {
+          var name = $('staff-name-in').value.trim();
+          var role = $('staff-role-in').value || 'worker';
+          if (!name) { toast('Enter staff name'); return; }
+          if (state.editingStaffId) {
+            var s = state.staff.find(function (x) { return x.id === state.editingStaffId; });
+            if (s) { s.name = name; s.role = role; }
+            state.editingStaffId = null;
+            $('btn-save-staff').textContent = '+ Save Staff';
+            $('btn-cancel-staff').classList.add('hidden');
+          } else {
+            state.staff.push({ id: 'u_' + Date.now(), name: name, role: role, active: true });
+          }
+          $('staff-name-in').value = '';
+          $('staff-role-in').value = 'worker';
+          persist();
+          renderStaffPanel();
+          renderLoginScreen();
+          toast('Staff profile saved');
+        });
+
+        $('btn-cancel-staff').addEventListener('click', function () {
+          state.editingStaffId = null;
+          $('staff-name-in').value = '';
+          $('staff-role-in').value = 'worker';
+          $('btn-save-staff').textContent = '+ Save Staff';
+          this.classList.add('hidden');
+        });
+
+        $('rec-set-logo').addEventListener('change', function () {
+          var f = this.files && this.files[0];
+          if (!f) return;
+          var reader = new FileReader();
+          reader.onload = function (ev) { state.receipt.logo = ev.target.result; updateLiveReceiptPreview(); };
+          reader.readAsDataURL(f);
+        });
+
+        $('btn-remove-logo').addEventListener('click', function () {
+          state.receipt.logo = '';
+          $('rec-set-logo').value = '';
+          updateLiveReceiptPreview();
+        });
+
+        var sp = document.querySelectorAll('.size-pill');
+        for (var s = 0; s < sp.length; s++) {
+          sp[s].addEventListener('click', function () {
+            var mm = parseInt(this.getAttribute('data-mm'), 10);
+            state.receipt.widthMm = mm;
+            $('rec-set-mm').value = mm;
+            for (var j = 0; j < sp.length; j++) sp[j].classList.toggle('active', sp[j] === this);
+            updateLiveReceiptPreview();
+          });
+        }
+
+        $('rec-set-mm').addEventListener('input', function () {
+          state.receipt.widthMm = parseInt(this.value, 10) || 80;
+          updateLiveReceiptPreview();
+        });
+
+        $('btn-save-receipt').addEventListener('click', function () {
+          state.receipt.shopName = $('rec-set-name').value.trim() || 'FreshCut Meats';
+          state.receipt.address = $('rec-set-addr').value.trim();
+          state.receipt.phone = $('rec-set-phone').value.trim();
+          state.receipt.gst = $('rec-set-gst').value.trim();
+          state.receipt.footer = $('rec-set-footer').value.trim();
+          state.receipt.widthMm = Math.max(40, Math.min(120, parseInt($('rec-set-mm').value, 10) || 80));
+          $('hdr-shop-name').textContent = state.receipt.shopName;
+          $('login-shop-name').textContent = state.receipt.shopName;
+          persist();
+          applyPrintWidth();
+          updateLiveReceiptPreview();
+          toast('Receipt settings saved');
+        });
+
+        hookWheel($('cart-wheel'), 'cTimer');
+        $('btn-clear-cart').addEventListener('click', function () { state.cart = []; state.cartTotalOverride = null; renderCart(true); });
+        $('cart-nudge-m5').addEventListener('click', function () { if (!state.cart.length) return; state.cartTotalOverride = Math.max(0, cartTotal() - 5); renderCart(true); });
+        $('cart-nudge-m1').addEventListener('click', function () { if (!state.cart.length) return; state.cartTotalOverride = Math.max(0, cartTotal() - 1); renderCart(true); });
+        $('cart-nudge-p1').addEventListener('click', function () { if (!state.cart.length) return; state.cartTotalOverride = cartTotal() + 1; renderCart(true); });
+        $('cart-nudge-p5').addEventListener('click', function () { if (!state.cart.length) return; state.cartTotalOverride = cartTotal() + 5; renderCart(true); });
+        $('cart-r5').addEventListener('click', function () { if (!state.cart.length) return; state.cartTotalOverride = Math.ceil(cartSub() / 5) * 5; renderCart(true); });
+        $('cart-r10').addEventListener('click', function () { if (!state.cart.length) return; state.cartTotalOverride = Math.ceil(cartSub() / 10) * 10; renderCart(true); });
+        $('cart-reset').addEventListener('click', function () { state.cartTotalOverride = null; renderCart(true); });
+        $('btn-complete-bill').addEventListener('click', completeBill);
+
+        hookWheel($('m-wheel'), 'mTimer');
+        $('m-close').addEventListener('click', closeAddModal);
+        $('m-nudge-m1').addEventListener('click', function () { var n = Math.max(0, mFinalPrice() - 1); state.modalPriceOverride = n === mBasePrice() ? null : n; if (state.unit === 'price') state.inputStr = String(n); updateModalUI(true); });
+        $('m-nudge-p1').addEventListener('click', function () { var n = mFinalPrice() + 1; state.modalPriceOverride = n === mBasePrice() ? null : n; if (state.unit === 'price') state.inputStr = String(n); updateModalUI(true); });
+        $('m-r5').addEventListener('click', function () { var n = Math.ceil(mBasePrice() / 5) * 5; state.modalPriceOverride = n === mBasePrice() ? null : n; updateModalUI(true); });
+        $('m-r10').addEventListener('click', function () { var n = Math.ceil(mBasePrice() / 10) * 10; state.modalPriceOverride = n === mBasePrice() ? null : n; updateModalUI(true); });
+        $('m-reset').addEventListener('click', function () { state.modalPriceOverride = null; updateModalUI(true); });
+
+        ['g', 'kg', 'price'].forEach(function (u) {
+          $('u-' + u).addEventListener('click', function () {
+            if (state.unit === u) return;
+            var kg = mWeightKg();
+            var rate = state.selProd ? state.selProd.price : 0;
+            state.inputStr = u === 'kg' ? (kg > 0 ? String(Number(kg.toFixed(3))) : '') : (u === 'g' ? (kg > 0 ? String(Math.round(kg * 1000)) : '') : (Math.round(kg * rate) > 0 ? String(Math.round(kg * rate)) : ''));
+            state.unit = u;
+            state.modalPriceOverride = null;
+            updateModalUnitTabs();
+            renderModalPresets();
+            updateModalUI(true);
+          });
+        });
+
+        var keys = document.querySelectorAll('.key');
+        for (var k = 0; k < keys.length; k++) {
+          keys[k].addEventListener('click', function () {
+            var v = this.getAttribute('data-k');
+            if (v === 'back') state.inputStr = state.inputStr.slice(0, -1);
+            else if (v === '.') { if (state.inputStr.indexOf('.') === -1) state.inputStr = (state.inputStr || '0') + '.'; }
+            else if (state.inputStr === '0') state.inputStr = v;
+            else if (state.inputStr.length < 6) state.inputStr += v;
+            state.modalPriceOverride = null;
+            updateModalUI(true);
+          });
+        }
+
+        $('m-clear').addEventListener('click', function () { state.inputStr = ''; state.modalPriceOverride = null; updateModalUI(true); });
+        $('m-add').addEventListener('click', function () {
+          var kg = mWeightKg();
+          if (!state.selProd || kg <= 0) { toast('Enter a valid quantity'); return; }
+          state.cart.push({
+            productId: state.selProd.id,
+            categoryId: state.selProd.categoryId,
+            categoryName: getCat(state.selProd.categoryId).name,
+            name: state.selProd.name,
+            price: state.selProd.price,
+            weightKg: kg,
+            origTotal: mBasePrice(),
+            total: mFinalPrice()
+          });
+          closeAddModal();
+          renderCart(true);
+          toast('Added to bill');
+        });
+
+        $('rm-close').addEventListener('click', function () { $('receipt-modal').classList.add('hidden'); });
+        $('rm-new').addEventListener('click', function () { $('receipt-modal').classList.add('hidden'); });
+        $('rm-print').addEventListener('click', function () { window.print(); });
+      }
+
+      /* SAFE INITIALIZATION */
+      function init() {
+        $('hdr-shop-name').textContent = state.receipt.shopName || 'FreshCut Meats';
+        applyPrintWidth();
+        updateClock();
+        setInterval(updateClock, 1000);
+        bindEvents();
+        renderLoginScreen();
+        renderCategoryBar();
+        renderProductGrid();
+        renderCart(true);
+      }
+
+      if (document.readyState !== 'loading') {
+        init();
+      } else {
+        document.addEventListener('DOMContentLoaded', init);
+      }
+    })();
+  </script>
+</body>
+</html>
